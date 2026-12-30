@@ -3,7 +3,10 @@
 
   if (globalThis.wbUnitEconomicsPricesReady) return false;
 
-  const { workbookKey, rowLayoutKey, normalizeRowLayout, readNumber, checkoutPrice, priceForPromotion, calculate } = globalThis.WbUnitEconomics;
+  const {
+    workbookKey, rowLayoutKey, normalizeRowLayout, readNumber, checkoutPrice,
+    priceForPromotion, priceForProfitability, calculate
+  } = globalThis.WbUnitEconomics;
   const { storageKey: visibleColumnsKey, labels: columnLabels, normalizeVisibleColumns } = globalThis.WbPriceColumns;
   const ui = globalThis.WbUnitEconomicsView;
   const route = /^\/discount-and-prices\/main-table\/?$/u;
@@ -53,6 +56,10 @@
     return readNumber(input?.value);
   }
 
+  function modelFor(article) {
+    return Object.hasOwn(workbook?.products ?? {}, article) ? workbook.products[article] : null;
+  }
+
   function readThreshold(card) {
     // The title, status and deadline sit next to this element. Read only the WB price.
     const node = card.querySelector('[class*="action-tooltip__price-"]');
@@ -74,7 +81,7 @@
     const discount = fields.discount ? numericField(fields.discount) : readNumber(row.querySelector(discountCell)?.textContent);
     const livePrice = currentPrices.get(article);
     const draftPrice = fields.price && fields.discount ? checkoutPrice(numericField(fields.price), discount) : null;
-    const model = Object.hasOwn(workbook?.products ?? {}, article) ? workbook.products[article] : null;
+    const model = modelFor(article);
     return { liveCell, discount, livePrice, draftPrice, model, isEditing, baseline: calculate(model, livePrice) };
   }
 
@@ -185,14 +192,14 @@
     }
     if (!view?.root.isConnected || view.root.parentNode !== host || view.article !== article || view.layout !== layout) {
       view?.root.remove();
-      view = ui.createRowView(host, article, layout);
+      view = ui.createRowView(host, article, layout, (target) => chooseProfitability(article, target));
       if (host === productHost && product) view.root.setAttribute("data-wbu-product-cell", "");
       tableViews.set(row, view);
     }
 
     const projected = state.draftPrice !== state.livePrice ? calculate(state.model, state.draftPrice) : null;
     const invalidDraft = state.isEditing && state.draftPrice === null ? "Введите цену и скидку" : "";
-    ui.updateRowView(view, state.baseline, projected, messages.get(article) || noteFor(state) || invalidDraft);
+    ui.updateRowView(view, state.baseline, projected, messages.get(article) || noteFor(state) || invalidDraft, Boolean(state.model));
   }
 
   function findRowForTooltip(tooltip) {
@@ -302,11 +309,33 @@
     });
   }
 
-  async function choosePromotion(article, card) {
-    if (choosing) return;
+  function choosePromotion(article, card) {
     const threshold = readThreshold(card);
+    if (threshold === null) return;
+    return applySellerPrice(article, (edit) => priceForPromotion(threshold, numericField(edit.discount))?.sellerPrice ??
+      "Проверьте скидку продавца и повторите подстановку.");
+  }
+
+  function chooseProfitability(article, target) {
+    return applySellerPrice(article, (edit) => {
+      const model = modelFor(article);
+      if (!model) return "Нет данных в выгрузке";
+      if (!(model.cost > 0)) return "Для подбора цены нужна себестоимость больше нуля.";
+
+      const discount = numericField(edit.discount);
+      if (discount === null || discount < 0 || Math.round(discount * 100) >= 10000) {
+        return "Для подбора цены укажите скидку от 0 до 99,99%.";
+      }
+
+      const bounds = { min: readNumber(edit.price.min) ?? undefined, max: readNumber(edit.price.max) ?? undefined };
+      return priceForProfitability(model, target, discount, bounds)?.sellerPrice ??
+        "При текущих расходах и ограничениях цены целевая рентабельность недостижима.";
+    });
+  }
+
+  async function applySellerPrice(article, resolvePrice) {
     const row = articleRow(article);
-    if (threshold === null || !row) return;
+    if (choosing || !row) return false;
 
     choosing = true;
     messages.delete(article);
@@ -319,21 +348,25 @@
       }
       if (!edit || !edit.price.isConnected || !route.test(location.pathname)) {
         messages.set(article, "Откройте редактирование цен и повторите подстановку.");
-        return;
+        return false;
       }
 
-      const target = priceForPromotion(threshold, numericField(edit.discount));
-      if (!target) {
-        messages.set(article, "Проверьте скидку продавца и повторите подстановку.");
-        return;
+      const sellerPrice = resolvePrice(edit);
+      if (typeof sellerPrice === "string") {
+        messages.set(article, sellerPrice);
+        return false;
       }
 
       edit.price.focus({ preventScroll: true });
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(edit.price, String(target.sellerPrice));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(edit.price, String(sellerPrice));
       edit.price.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       await new Promise((resolve) => requestAnimationFrame(resolve));
       const updated = articleRow(article)?.querySelector('input[name="editable-price"]');
-      if (numericField(updated) !== target.sellerPrice) messages.set(article, "ВБ не принял цену. Проверьте поле редактора.");
+      if (numericField(updated) !== sellerPrice) {
+        messages.set(article, "ВБ не принял цену. Проверьте поле редактора.");
+        return false;
+      }
+      return true;
     } finally {
       choosing = false;
       schedule();

@@ -1,6 +1,7 @@
 (() => {
   "use strict";
 
+  const { readTargetProfitability } = globalThis.WbUnitEconomics;
   const money = new Intl.NumberFormat("ru-RU", {
     style: "currency", currency: "RUB", maximumFractionDigits: 2, minimumFractionDigits: 0
   });
@@ -20,6 +21,7 @@
     total: "Всего расходов"
   };
   let costPanel;
+  let pickerCount = 0;
 
   function element(tag, className, value) {
     const node = document.createElement(tag);
@@ -157,7 +159,75 @@
     }
   }
 
-  function createRowView(host, article, layout) {
+  function createProfitabilityPicker(article, choosePrice) {
+    const root = element("div", "wbu-profitability-picker");
+    const toggle = element("button", "wbu-cost-trigger wbu-profitability-toggle", "Подобрать цену");
+    toggle.type = "button";
+    toggle.setAttribute("aria-label", "Подобрать цену для артикула WB " + article);
+    toggle.setAttribute("aria-expanded", "false");
+
+    const fields = element("div", "wbu-profitability-fields");
+    const label = element("label", "wbu-profitability-label", "Желаемая рентабельность, %");
+    const input = element("input", "wbu-profitability-input");
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.autocomplete = "off";
+    const error = element("p", "wbu-profitability-error");
+    error.id = "wbu-profitability-error-" + ++pickerCount;
+    error.setAttribute("role", "status");
+    input.setAttribute("aria-describedby", error.id);
+    const submit = element("button", "wbu-choose", "Подставить цену");
+    submit.type = "button";
+    label.append(input);
+    fields.append(label, error, submit);
+    root.append(toggle, fields);
+    fields.hidden = true;
+    error.hidden = true;
+
+    function setOpen(open) {
+      fields.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      if (open) input.focus({ preventScroll: true });
+    }
+
+    async function apply() {
+      if (submit.disabled) return;
+      const target = readTargetProfitability(input.value);
+      if (target === null) {
+        setText(error, "Введите число от 0, например 12,5.");
+        error.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+        input.focus({ preventScroll: true });
+        return;
+      }
+
+      submit.disabled = true;
+      input.readOnly = true;
+      try {
+        if (await choosePrice(target)) setOpen(false);
+      } finally {
+        input.readOnly = false;
+        submit.disabled = false;
+      }
+    }
+
+    root.addEventListener("click", (event) => event.stopPropagation());
+    toggle.addEventListener("click", () => setOpen(fields.hidden));
+    input.addEventListener("input", () => {
+      error.hidden = true;
+      input.removeAttribute("aria-invalid");
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void apply();
+    });
+    submit.addEventListener("click", () => void apply());
+    return root;
+  }
+
+  function createRowView(host, article, layout, choosePrice) {
     const root = element("div", "wbu-price");
     root.setAttribute("data-wb-unit-economics", "");
     root.setAttribute("role", "group");
@@ -173,7 +243,8 @@
     costs.setAttribute("aria-haspopup", "dialog");
     costs.setAttribute("aria-expanded", "false");
     costs.setAttribute("aria-label", costs.textContent + " для артикула WB " + article);
-    const view = { root, note, metrics, costs, article, layout };
+    const picker = createProfitabilityPicker(article, choosePrice);
+    const view = { root, note, metrics, costs, picker, article, layout };
     costs.addEventListener("click", (event) => {
       event.stopPropagation();
       if (!view.displayed) return;
@@ -193,18 +264,19 @@
         else costPanel.dialog.showModal();
       }
     });
-    root.append(note, metrics.list, costs);
+    root.append(note, metrics.list, costs, picker);
     host.append(root);
     return view;
   }
 
-  function updateRowView(view, baseline, forecast, message) {
+  function updateRowView(view, baseline, forecast, message, hasModel) {
     const displayed = forecast ?? baseline;
     if (view.layout === "panel") setHidden(view.metrics.list, true);
     else updateMetrics(view.metrics, baseline, forecast, false);
     setText(view.note, message);
     setHidden(view.note, !message);
     setHidden(view.costs, !displayed);
+    setHidden(view.picker, !hasModel);
     view.displayed = displayed;
     view.baseline = baseline;
     view.forecast = forecast;

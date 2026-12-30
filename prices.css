@@ -197,6 +197,40 @@ td[data-wbu-price-column] .wbu-metric-values { text-align: end; }
 
 .wbu-cost-trigger:hover, .wbu-close:hover { background: #eeddff; }
 
+.wbu-profitability-picker { min-inline-size: 0; }
+.wbu-profitability-toggle { white-space: nowrap; }
+.wbu-profitability-toggle::after { content: none; }
+
+.wbu-profitability-fields {
+  display: grid;
+  gap: 5px;
+  max-inline-size: 14rem;
+  margin-block-start: 4px;
+}
+
+.wbu-profitability-label {
+  display: grid;
+  gap: 4px;
+  color: var(--wbu-secondary);
+}
+
+.wbu-profitability-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 29px;
+  padding: 4px 7px;
+  border: 1px solid var(--wbu-line);
+  border-radius: 6px;
+  background: var(--wbu-surface);
+  color: var(--wbu-text);
+  font: inherit;
+}
+
+.wbu-profitability-input[aria-invalid="true"] { border-color: var(--wbu-down); }
+.wbu-profitability-error { margin: 0; color: var(--wbu-down); }
+.wbu-profitability-fields .wbu-choose { margin-block-start: 0; }
+
 dialog.wbu-cost-panel {
   position: fixed;
   inset: 0 0 0 auto;
@@ -324,7 +358,7 @@ dialog.wbu-cost-panel {
   cursor: default;
 }
 
-.wbu-choose:focus-visible, .wbu-cost-trigger:focus-visible, .wbu-close:focus-visible {
+.wbu-choose:focus-visible, .wbu-cost-trigger:focus-visible, .wbu-close:focus-visible, .wbu-profitability-input:focus-visible {
   outline: 2px solid var(--wbu-accent);
   outline-offset: 2px;
 }

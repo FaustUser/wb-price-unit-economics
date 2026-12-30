@@ -12,6 +12,13 @@
     return Number.isFinite(parsed) ? parsed : null;
   }
 
+  function readTargetProfitability(text) {
+    const value = text.trim();
+    if (!/^\d+(?:[.,]\d+)?(?:\s*%)?$/u.test(value)) return null;
+    const percent = readNumber(value);
+    return percent === null ? null : percent / 100;
+  }
+
   function checkoutPrice(sellerPrice, discount) {
     if (!Number.isFinite(sellerPrice) || !Number.isFinite(discount) || discount < 0 || discount > 100) return null;
     const kopecks = Math.round(sellerPrice * 100);
@@ -52,13 +59,46 @@
     return { price, costs, total, profit, profitability: row.cost === 0 ? 0 : profit / row.cost };
   }
 
+  function priceForProfitability(row, target, discount, { min = 1, max = Infinity } = {}) {
+    if (!(row?.cost > 0) || !Number.isFinite(target) || target < 0 ||
+        !Number.isFinite(discount) || discount < 0 || discount >= 100) return null;
+
+    const discountFactor = 10000 - Math.round(discount * 100);
+    // At least half a kopeck before rounding is required for a valid checkout price.
+    let first = Math.max(1, Math.ceil(min), Math.ceil(50 / discountFactor));
+    // checkoutPrice multiplies each whole ruble by 100 kopecks and then by 10000.
+    let last = Math.min(Math.floor(max), Math.floor(Number.MAX_SAFE_INTEGER / 1_000_000));
+    if (!(first <= last)) return null;
+
+    function meetsTarget(price) {
+      const actual = checkoutPrice(price, discount);
+      const profitability = calculate(row, actual)?.profitability;
+      return Number.isFinite(profitability) && profitability >= target;
+    }
+
+    // If even the first price qualifies, it is also valid when raising the price reduces profit.
+    if (!meetsTarget(first)) {
+      if (!meetsTarget(last)) return null;
+      // Profit is linear in the checkout price, so the qualifying prices form an interval.
+      while (first < last) {
+        const middle = Math.floor((first + last) / 2);
+        if (meetsTarget(middle)) last = middle;
+        else first = middle + 1;
+      }
+    }
+
+    return { sellerPrice: first, actual: checkoutPrice(first, discount) };
+  }
+
   globalThis.WbUnitEconomics = Object.freeze({
     workbookKey: "wbUnitEconomicsWorkbook",
     rowLayoutKey: "wbUnitEconomicsRowLayout",
     normalizeRowLayout,
     readNumber,
+    readTargetProfitability,
     checkoutPrice,
     priceForPromotion,
+    priceForProfitability,
     calculate
   });
 })();
