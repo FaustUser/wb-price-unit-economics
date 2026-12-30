@@ -146,9 +146,14 @@ h2 { font-size: 13px; }
   line-height: 1;
 }
 
-.file-picker:has(input:enabled):hover .file-label {
+.file-picker:has(input:enabled):hover .file-label,
+.file-picker.is-dragging .file-label {
   border-color: var(--accent);
   background: var(--selected);
+}
+
+.file-picker.is-dragging .file-label {
+  border-style: dashed;
 }
 
 .file-picker:has(input:disabled) .file-label {

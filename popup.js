@@ -3,6 +3,7 @@
 
   const { workbookKey } = globalThis.WbUnitEconomics;
   const fileInput = document.getElementById("file");
+  const filePicker = fileInput.closest(".file-picker");
   const status = document.getElementById("status");
   const state = document.getElementById("workbook-state");
   const empty = document.getElementById("workbook-empty");
@@ -40,9 +41,8 @@
     showStatus("Не удалось прочитать локальные данные расширения.", "error");
   }).finally(() => { fileInput.disabled = false; });
 
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files[0];
-    if (!file) return;
+  async function importWorkbook(file) {
+    if (!file || fileInput.disabled) return;
     fileInput.disabled = true;
     showStatus("Проверяем выгрузку…", "pending");
     try {
@@ -58,5 +58,34 @@
       fileInput.value = "";
       fileInput.disabled = false;
     }
+  }
+
+  fileInput.addEventListener("change", () => importWorkbook(fileInput.files[0]));
+
+  filePicker.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = fileInput.disabled ? "none" : "copy";
+    filePicker.classList.toggle("is-dragging", !fileInput.disabled);
+  });
+
+  filePicker.addEventListener("dragleave", (event) => {
+    if (filePicker.contains(event.relatedTarget)) return;
+    filePicker.classList.remove("is-dragging");
+  });
+
+  filePicker.addEventListener("drop", (event) => {
+    filePicker.classList.remove("is-dragging");
+    const { files } = event.dataTransfer;
+    if (fileInput.disabled || !files.length) return;
+    if (files.length > 1) {
+      showStatus("Перетащите один файл .xlsx.", "error");
+      return;
+    }
+    void importWorkbook(files[0]);
+  });
+
+  document.addEventListener("drop", (event) => {
+    if (event.dataTransfer.types.includes("Files")) event.preventDefault();
   });
 })();
