@@ -6,6 +6,7 @@
   <title>Юнит-экономика WB</title>
   <link rel="stylesheet" href="popup.css">
   <script src="economics.js" defer></script>
+  <script src="price-columns.js" defer></script>
   <script src="xlsx.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
@@ -28,6 +29,12 @@
       </select>
       <p class="status" id="layout-status" role="status"></p>
     </section>
+
+    <details class="display-settings column-settings">
+      <summary id="column-settings-title">Столбцы таблицы</summary>
+      <fieldset id="price-columns" aria-labelledby="column-settings-title" disabled></fieldset>
+      <p class="status" id="column-status" role="status"></p>
+    </details>
 
     <section class="workbook" aria-labelledby="workbook-title">
       <div class="workbook-heading">

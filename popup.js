@@ -2,8 +2,11 @@
   "use strict";
 
   const { workbookKey, rowLayoutKey, normalizeRowLayout } = globalThis.WbUnitEconomics;
+  const { storageKey: visibleColumnsKey, labels: columnLabels, normalizeVisibleColumns } = globalThis.WbPriceColumns;
   const layoutSelect = document.getElementById("row-layout");
   const layoutStatus = document.getElementById("layout-status");
+  const columnSettings = document.getElementById("price-columns");
+  const columnStatus = document.getElementById("column-status");
   const fileInput = document.getElementById("file");
   const filePicker = fileInput.closest(".file-picker");
   const status = document.getElementById("status");
@@ -43,6 +46,45 @@
       layoutStatus.textContent = "Не удалось сохранить вид. Попробуйте ещё раз.";
     } finally {
       layoutSelect.disabled = false;
+    }
+  });
+
+  const columnInputs = Object.entries(columnLabels).map(([key, title]) => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = key;
+    label.append(input, title);
+    columnSettings.append(label);
+    return input;
+  });
+
+  let savedVisibleColumns = normalizeVisibleColumns();
+  function showVisibleColumns() {
+    for (const input of columnInputs) input.checked = savedVisibleColumns.includes(input.value);
+  }
+
+  columnStatus.dataset.kind = "error";
+  chrome.storage.local.get(visibleColumnsKey).then((values) => {
+    savedVisibleColumns = normalizeVisibleColumns(values[visibleColumnsKey]);
+    showVisibleColumns();
+    columnSettings.disabled = false;
+  }).catch(() => {
+    columnStatus.textContent = "Не удалось прочитать настройки столбцов. Откройте меню заново.";
+  });
+
+  columnSettings.addEventListener("change", async () => {
+    const visible = columnInputs.filter((input) => input.checked).map((input) => input.value);
+    columnSettings.disabled = true;
+    columnStatus.textContent = "";
+    try {
+      await chrome.storage.local.set({ [visibleColumnsKey]: visible });
+      savedVisibleColumns = visible;
+    } catch {
+      showVisibleColumns();
+      columnStatus.textContent = "Не удалось сохранить выбор столбцов. Попробуйте ещё раз.";
+    } finally {
+      columnSettings.disabled = false;
     }
   });
 

@@ -4,8 +4,10 @@
   if (globalThis.wbUnitEconomicsPricesReady) return false;
 
   const { workbookKey, rowLayoutKey, normalizeRowLayout, readNumber, checkoutPrice, priceForPromotion, calculate } = globalThis.WbUnitEconomics;
+  const { storageKey: visibleColumnsKey, labels: columnLabels, normalizeVisibleColumns } = globalThis.WbPriceColumns;
   const ui = globalThis.WbUnitEconomicsView;
   const route = /^\/discount-and-prices\/main-table\/?$/u;
+  const goodsTable = '[data-testid="common-table-result-view-test-id"] table.dp-table-v2__table';
   const productRow = '[data-testid="goods-table-row-test-id"][data-row-key]';
   const productCell = '[data-testid="goods-table-row-goods-test-id-table-product-cell"]';
   const discountPrice = '[data-testid="discounted-price-cell-test-id"]';
@@ -17,6 +19,8 @@
   const editButton = '[data-testid="editing-test-id"]';
   const owned = "[data-wb-unit-economics]";
   const columnCell = "[data-wbu-price-column]";
+  const hiddenColumnAttribute = "data-wbu-hidden-price-column";
+  const localSettingsKeys = [workbookKey, rowLayoutKey, visibleColumnsKey];
 
   const currentPrices = new Map();
   const messages = new Map();
@@ -25,6 +29,7 @@
 
   let workbook;
   let rowLayout;
+  let visibleColumns;
   let frame = 0;
   let choosing = false;
 
@@ -95,16 +100,63 @@
     return cell;
   }
 
+  function nativeCells(row) {
+    return [...(row.cells ?? [])].filter((cell) => !cell.matches(columnCell));
+  }
+
+  function spansColumns(cell) {
+    return cell.colSpan !== 1 || cell.rowSpan !== 1;
+  }
+
+  function refreshHiddenColumns(tables) {
+    const hide = new Set();
+    const hiddenLabels = new Set(Object.entries(columnLabels)
+      .filter(([key]) => !visibleColumns?.includes(key)).map(([, label]) => label));
+
+    for (const table of tables) {
+      if (hiddenLabels.size === 0 || table.tHead?.rows.length !== 1) continue;
+      const headers = nativeCells(table.tHead.rows[0]);
+      if (headers.some(spansColumns)) continue;
+
+      const hiddenIndexes = [];
+      for (const [index, header] of headers.entries()) {
+        if (hiddenLabels.has(header.textContent.replace(/\s+/gu, " ").trim())) hiddenIndexes.push(index);
+      }
+      if (hiddenIndexes.length === 0) continue;
+
+      const groups = table.querySelectorAll(":scope > colgroup");
+      const cols = [...table.querySelectorAll(":scope > colgroup > col")].filter((col) => !col.matches(columnCell));
+      if (groups.length && (cols.length !== headers.length || cols.some((col) => col.span !== 1))) continue;
+
+      for (const index of hiddenIndexes) {
+        hide.add(headers[index]);
+        if (cols[index]) hide.add(cols[index]);
+      }
+      for (const body of table.tBodies) {
+        for (const row of body.rows) {
+          const cells = nativeCells(row);
+          if (cells.length !== headers.length || cells.some(spansColumns)) continue;
+          for (const index of hiddenIndexes) hide.add(cells[index]);
+        }
+      }
+    }
+
+    for (const cell of document.querySelectorAll(`[${hiddenColumnAttribute}]`)) {
+      if (!hide.delete(cell)) cell.removeAttribute(hiddenColumnAttribute);
+    }
+    for (const cell of hide) cell.setAttribute(hiddenColumnAttribute, "");
+  }
+
   function columnForPrice(priceCell) {
     const table = priceCell.closest("table");
     const header = table?.tHead?.rows[table.tHead.rows.length - 1];
     if (!header) return null;
 
-    const index = [...priceCell.parentElement.cells].filter((cell) => !cell.matches(columnCell)).indexOf(priceCell);
-    const nativeHeaders = [...header.cells].filter((cell) => !cell.matches(columnCell));
+    const index = nativeCells(priceCell.parentElement).indexOf(priceCell);
+    const nativeHeaders = nativeCells(header);
     const headerCell = nativeHeaders[index];
     // Keep spans in unrelated WB columns intact. Attach only to a one-to-one header.
-    if (!headerCell || nativeHeaders.slice(0, index + 1).some((cell) => cell.colSpan !== 1 || cell.rowSpan !== 1)) return null;
+    if (!headerCell || nativeHeaders.slice(0, index + 1).some(spansColumns)) return null;
 
     const cols = [...table.querySelectorAll(":scope > colgroup > col:not(" + columnCell + ")")];
     let widthColumn;
@@ -118,7 +170,7 @@
   }
 
   function showRow(row, article, state, column) {
-    const cells = [...(row.cells ?? [])].filter((cell) => !cell.matches(columnCell));
+    const cells = nativeCells(row);
     const priceCell = column && cells[column.index];
     const layout = column && priceCell ? "column" : rowLayout === "panel" ? "panel" : "product";
     const product = row.querySelector(productCell);
@@ -178,6 +230,7 @@
   function refresh() {
     if (!route.test(location.pathname)) {
       document.querySelectorAll(owned).forEach((node) => node.remove());
+      refreshHiddenColumns([]);
       currentPrices.clear();
       messages.clear();
       return;
@@ -208,6 +261,7 @@
     for (const [row, { article, state }] of states) {
       showRow(row, article, state, columns.get(row.closest("table")));
     }
+    if (visibleColumns !== undefined) refreshHiddenColumns(document.querySelectorAll(goodsTable));
     ui.closeDetachedCostPanel();
     for (const tooltip of document.querySelectorAll(tooltipSelector)) {
       const data = states.get(findRowForTooltip(tooltip));
@@ -316,14 +370,17 @@
     if (area !== "local") return;
     if (Object.hasOwn(changes, workbookKey)) workbook = changes[workbookKey].newValue ?? null;
     if (Object.hasOwn(changes, rowLayoutKey)) rowLayout = normalizeRowLayout(changes[rowLayoutKey].newValue);
-    if (Object.hasOwn(changes, workbookKey) || Object.hasOwn(changes, rowLayoutKey)) schedule();
+    if (Object.hasOwn(changes, visibleColumnsKey)) visibleColumns = normalizeVisibleColumns(changes[visibleColumnsKey].newValue);
+    if (localSettingsKeys.some((key) => Object.hasOwn(changes, key))) schedule();
   });
-  chrome.storage.local.get([workbookKey, rowLayoutKey]).then((values) => {
+  chrome.storage.local.get(localSettingsKeys).then((values) => {
     if (workbook === undefined) workbook = values[workbookKey] ?? null;
     if (rowLayout === undefined) rowLayout = normalizeRowLayout(values[rowLayoutKey]);
+    if (visibleColumns === undefined) visibleColumns = normalizeVisibleColumns(values[visibleColumnsKey]);
   }).catch(() => {
     if (workbook === undefined) workbook = null;
     if (rowLayout === undefined) rowLayout = normalizeRowLayout();
+    if (visibleColumns === undefined) visibleColumns = normalizeVisibleColumns();
   }).finally(schedule);
   document.querySelectorAll(owned).forEach((node) => node.remove());
   globalThis.wbUnitEconomicsPricesReady = true;

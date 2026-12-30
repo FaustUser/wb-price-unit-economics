@@ -25,7 +25,7 @@
     {
       "matches": ["https://seller.wildberries.ru/*"],
       "css": ["prices.css"],
-      "js": ["economics.js", "price-view.js", "prices.js"]
+      "js": ["economics.js", "price-columns.js", "price-view.js", "prices.js"]
     }
   ]
 }

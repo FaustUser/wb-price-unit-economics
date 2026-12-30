@@ -1,6 +1,7 @@
-importScripts("economics.js");
+importScripts("economics.js", "price-columns.js");
 
 const { workbookKey, rowLayoutKey } = globalThis.WbUnitEconomics;
+const { storageKey: visibleColumnsKey } = globalThis.WbPriceColumns;
 const [pricesScript] = chrome.runtime.getManifest().content_scripts;
 
 async function connectTab(tabId) {
@@ -21,7 +22,7 @@ async function connectTab(tabId) {
 }
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !(Object.hasOwn(changes, workbookKey) || Object.hasOwn(changes, rowLayoutKey))) return;
+  if (area !== "local" || ![workbookKey, rowLayoutKey, visibleColumnsKey].some((key) => Object.hasOwn(changes, key))) return;
 
   void chrome.tabs.query({ url: pricesScript.matches }).then((tabs) =>
     // A tab can close or leave the WB site between the query and injection.
