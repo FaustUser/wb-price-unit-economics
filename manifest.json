@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "WB — юнит-экономика цен",
+  "description": "Прогноз прибыли и рентабельности в редакторе цен и для каждой акции Wildberries.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "114",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Юнит-экономика WB",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://seller.wildberries.ru/*"],
+      "css": ["prices.css"],
+      "js": ["economics.js", "price-view.js", "prices.js"]
+    }
+  ]
+}

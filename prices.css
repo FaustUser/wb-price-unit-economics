@@ -1,0 +1,126 @@
+[data-wb-unit-economics] {
+  box-sizing: border-box;
+  font: 400 12px/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  color: inherit;
+}
+
+[data-wb-unit-economics] [hidden] {
+  display: none !important;
+}
+
+.wbu-price {
+  margin-block: 4px 6px;
+  padding: 6px 8px;
+  border-block-start: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 18%, transparent);
+  min-inline-size: 116px;
+}
+
+.wbu-metrics, .wbu-cost-list {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.wbu-metric {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: 6px;
+}
+
+.wbu-metrics dd, .wbu-cost-list dd {
+  margin: 0;
+}
+
+.wbu-metric-value {
+  font-weight: 650;
+}
+
+.wbu-note {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wbu-note:not([hidden]) + .wbu-metrics {
+  margin-block-start: 4px;
+}
+
+.wbu-costs {
+  margin-block-start: 4px;
+}
+
+.wbu-costs summary {
+  cursor: pointer;
+  inline-size: fit-content;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.wbu-cost-list {
+  margin-block-start: 4px;
+}
+
+.wbu-cost-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.wbu-cost-line dt {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.wbu-cost-line dd {
+  white-space: nowrap;
+}
+
+.wbu-cost-line:last-child {
+  font-weight: 650;
+}
+
+.wbu-promotion {
+  margin: 0 8px 8px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.wbu-choose {
+  margin-block-start: 6px;
+  padding: 4px 8px;
+  min-block-size: 26px;
+  max-inline-size: 100%;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wbu-choose:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.wbu-choose:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.wbu-choose:focus-visible, .wbu-costs summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+[data-wb-unit-promo-tooltip]:not([data-wb-promotions-viewport]) div:has(> [data-testid="action-tooltip-action-card-test-id"]) {
+  max-block-size: min(60dvh, 36rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
