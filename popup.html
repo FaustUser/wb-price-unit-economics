@@ -11,11 +11,36 @@
 </head>
 <body>
   <main>
-    <h1>Юнит-экономика WB</h1>
-    <p id="workbook">Выгрузка ещё не загружена</p>
-    <label for="file">Выгрузка «Юнит-экономика общая»</label>
-    <input id="file" name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-    <p id="status" role="status" aria-live="polite"></p>
+    <header class="popup-header">
+      <img src="icons/icon-48.png" srcset="icons/icon-48.png 48w, icons/icon-128.png 128w" sizes="42px" alt="" width="42" height="42">
+      <div>
+        <h1>Юнит-экономика WB</h1>
+        <p>Прибыль и рентабельность по товарам</p>
+      </div>
+    </header>
+
+    <section class="workbook" aria-labelledby="workbook-title">
+      <div class="workbook-heading">
+        <h2 id="workbook-title">Выгрузка</h2>
+        <span class="workbook-state" id="workbook-state">Проверяем…</span>
+      </div>
+      <div id="workbook-empty">
+        <p class="workbook-name">Юнит-экономика общая</p>
+        <p class="workbook-description">Файл .xlsx из WbHelperBot</p>
+      </div>
+      <div id="workbook-current" hidden>
+        <p class="workbook-name" id="workbook-name"></p>
+        <p class="workbook-description"><span id="workbook-count"></span> · <time id="workbook-date"></time></p>
+      </div>
+
+      <label class="file-picker">
+        <input id="file" name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-labelledby="file-action" disabled>
+        <span class="file-label"><span class="file-arrow" aria-hidden="true">↑</span><span id="file-action">Загрузить XLSX</span></span>
+      </label>
+      <p class="status" id="status" role="status"></p>
+    </section>
+
+    <a class="prices-link" href="https://seller.wildberries.ru/discount-and-prices/main-table" target="_blank" rel="noopener">Открыть «Цены и скидки» <span aria-hidden="true">↗</span></a>
   </main>
 </body>
 </html>

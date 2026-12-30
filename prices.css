@@ -1,22 +1,54 @@
 [data-wb-unit-economics] {
+  --wbu-surface: #f7f5fa;
+  --wbu-text: #241a32;
+  --wbu-secondary: #62566d;
+  --wbu-line: #e4ddea;
+  --wbu-accent: #7626bf;
+  --wbu-tint: #f2e7fc;
+  --wbu-up: #176345;
+  --wbu-up-bg: #e8f5ed;
+  --wbu-down: #a22345;
+  --wbu-down-bg: #fff0f3;
   box-sizing: border-box;
   font: 400 12px/1.35 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   text-align: start;
-  color: inherit;
+  white-space: normal;
+  color: var(--wbu-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-wb-unit-economics] {
+    --wbu-surface: #282031;
+    --wbu-text: #f7effc;
+    --wbu-secondary: #c7b9d1;
+    --wbu-line: #473a54;
+    --wbu-accent: #d7adff;
+    --wbu-tint: #3a284a;
+    --wbu-up: #a4e7bd;
+    --wbu-up-bg: #243d35;
+    --wbu-down: #ff9aaf;
+    --wbu-down-bg: #472632;
+  }
 }
 
 [data-wb-unit-economics] [hidden] {
   display: none !important;
 }
 
+.wbu-price, .wbu-promotion {
+  padding: 7px 8px;
+  border: 1px solid var(--wbu-line);
+  border-radius: 8px;
+  background: var(--wbu-surface);
+}
+
 .wbu-price {
   margin-block: 4px 6px;
-  padding: 6px 8px;
-  border-block-start: 1px solid currentColor;
-  border-color: color-mix(in srgb, currentColor 18%, transparent);
   min-inline-size: 116px;
 }
+
+.wbu-promotion { margin: 0 8px 8px; }
 
 .wbu-metrics, .wbu-cost-list {
   margin: 0;
@@ -29,40 +61,57 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  column-gap: 6px;
+  gap: 2px 6px;
 }
 
-.wbu-metrics dd, .wbu-cost-list dd {
-  margin: 0;
+.wbu-metric dt {
+  color: var(--wbu-secondary);
 }
 
-.wbu-metric-value {
+.wbu-metric-values, .wbu-cost-list dd { margin: 0; }
+
+.wbu-comparison { color: var(--wbu-secondary); }
+.wbu-metric-value { font-weight: 700; }
+
+.wbu-delta {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--wbu-tint);
+  color: var(--wbu-secondary);
+  font-size: 11px;
   font-weight: 650;
+  white-space: nowrap;
 }
+
+.wbu-delta[data-trend="up"] { background: var(--wbu-up-bg); color: var(--wbu-up); }
+.wbu-delta[data-trend="down"] { background: var(--wbu-down-bg); color: var(--wbu-down); }
 
 .wbu-note {
   margin: 0;
+  color: var(--wbu-secondary);
   overflow-wrap: anywhere;
 }
 
-.wbu-note:not([hidden]) + .wbu-metrics {
-  margin-block-start: 4px;
-}
+.wbu-note:not([hidden]) + .wbu-metrics { margin-block-start: 5px; }
 
 .wbu-costs {
-  margin-block-start: 4px;
+  margin-block-start: 6px;
+  padding-block-start: 5px;
+  border-block-start: 1px solid var(--wbu-line);
 }
 
 .wbu-costs summary {
   cursor: pointer;
   inline-size: fit-content;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  color: var(--wbu-accent);
+  font-weight: 650;
 }
 
-.wbu-cost-list {
-  margin-block-start: 4px;
-}
+.wbu-costs summary:hover { text-decoration: underline; }
+
+.wbu-cost-list { margin-block-start: 5px; }
 
 .wbu-cost-line {
   display: flex;
@@ -75,47 +124,40 @@
   overflow-wrap: anywhere;
 }
 
-.wbu-cost-line dd {
-  white-space: nowrap;
-}
+.wbu-cost-line dd { white-space: nowrap; }
 
 .wbu-cost-line:last-child {
-  font-weight: 650;
-}
-
-.wbu-promotion {
-  margin: 0 8px 8px;
-  padding-block-start: 6px;
-  border-block-start: 1px solid currentColor;
-  border-color: color-mix(in srgb, currentColor 22%, transparent);
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--wbu-line);
+  font-weight: 700;
 }
 
 .wbu-choose {
-  margin-block-start: 6px;
-  padding: 4px 8px;
-  min-block-size: 26px;
-  max-inline-size: 100%;
-  border: 1px solid currentColor;
+  display: block;
+  inline-size: 100%;
+  margin-block-start: 7px;
+  padding: 4px 7px;
+  min-block-size: 29px;
+  border: 1px solid var(--wbu-line);
   border-radius: 6px;
-  background: transparent;
-  color: inherit;
+  background: var(--wbu-tint);
+  color: var(--wbu-accent);
   font: inherit;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.wbu-choose:hover:not(:disabled) {
-  background: color-mix(in srgb, currentColor 14%, transparent);
-}
+.wbu-choose:hover:not(:disabled) { border-color: var(--wbu-accent); }
 
 .wbu-choose:disabled {
-  opacity: 0.65;
+  background: transparent;
+  color: var(--wbu-secondary);
   cursor: default;
 }
 
 .wbu-choose:focus-visible, .wbu-costs summary:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--wbu-accent);
   outline-offset: 2px;
 }
 

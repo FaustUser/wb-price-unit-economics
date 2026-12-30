@@ -40,33 +40,44 @@
     const result = { list };
     for (const [key, title] of [["profitability", "Рентабельность"], ["profit", "Прибыль/шт."]]) {
       const row = element("div", "wbu-metric");
-      const value = element("dd", "wbu-metric-value");
-      row.append(element("dt", "", title), value);
+      const values = element("dd", "wbu-metric-values");
+      const comparison = element("span", "wbu-comparison");
+      const value = element("span", "wbu-metric-value");
+      const delta = element("span", "wbu-delta");
+      values.append(comparison, value, delta);
+      row.append(element("dt", "", title), values);
       list.append(row);
-      result[key] = value;
+      result[key] = { comparison, value, delta };
     }
     return result;
   }
 
+  function updateMetric(metric, value, previous, difference, compact) {
+    setText(metric.value, value);
+    setText(metric.comparison, previous ? previous + " → " : "");
+    setHidden(metric.comparison, compact || !previous);
+    setText(metric.delta, difference);
+    setHidden(metric.delta, !difference);
+    const trend = difference.startsWith("+") ? "up" : /^[-−]/u.test(difference) ? "down" : "flat";
+    if (metric.delta.dataset.trend !== trend) metric.delta.dataset.trend = trend;
+  }
+
   function updateMetrics(metrics, baseline, forecast, compact) {
-    setHidden(metrics.list, !baseline && !forecast);
-    if (!baseline && !forecast) return;
-
     const shown = forecast ?? baseline;
-    const profitability = percent.format(shown.profitability);
-    const profit = money.format(shown.profit);
-    if (!forecast || !baseline) {
-      setText(metrics.profitability, profitability);
-      setText(metrics.profit, profit);
-      return;
-    }
+    setHidden(metrics.list, !shown);
+    if (!shown) return;
 
-    const profitabilityDiff = points.format((forecast.profitability - baseline.profitability) * 100) + " п. п.";
-    const profitDiff = signedMoney.format(forecast.profit - baseline.profit);
-    const previousProfitability = compact ? "" : percent.format(baseline.profitability) + " → ";
-    const previousProfit = compact ? "" : money.format(baseline.profit) + " → ";
-    setText(metrics.profitability, previousProfitability + profitability + " (" + profitabilityDiff + ")");
-    setText(metrics.profit, previousProfit + profit + " (" + profitDiff + ")");
+    const compare = Boolean(baseline && forecast);
+    updateMetric(metrics.profitability,
+      percent.format(shown.profitability),
+      compare ? percent.format(baseline.profitability) : "",
+      compare ? points.format((forecast.profitability - baseline.profitability) * 100) + " п. п." : "",
+      compact);
+    updateMetric(metrics.profit,
+      money.format(shown.profit),
+      compare ? money.format(baseline.profit) : "",
+      compare ? signedMoney.format(forecast.profit - baseline.profit) : "",
+      compact);
   }
 
   function createRowView(host) {

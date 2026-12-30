@@ -4,34 +4,56 @@
   const { workbookKey } = globalThis.WbUnitEconomics;
   const fileInput = document.getElementById("file");
   const status = document.getElementById("status");
-  const workbook = document.getElementById("workbook");
+  const state = document.getElementById("workbook-state");
+  const empty = document.getElementById("workbook-empty");
+  const current = document.getElementById("workbook-current");
+  const name = document.getElementById("workbook-name");
+  const count = document.getElementById("workbook-count");
+  const uploaded = document.getElementById("workbook-date");
+  const action = document.getElementById("file-action");
   const date = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short" });
+  const number = new Intl.NumberFormat("ru-RU");
+  const plural = new Intl.PluralRules("ru-RU");
+  const articleLabels = { one: "артикул", few: "артикула", many: "артикулов" };
 
-  function showFile(record) {
-    if (!record) return;
-    workbook.textContent = record.name + " · " + Object.keys(record.products).length +
-      " поз. · загружен " + date.format(record.importedAt);
+  function showStatus(message, kind) {
+    status.dataset.kind = kind;
+    status.textContent = message;
   }
 
-  fileInput.disabled = true;
+  function showFile(record) {
+    state.textContent = record ? "Загружена" : "Нет файла";
+    if (!record) return;
+    const articles = Object.keys(record.products).length;
+    name.textContent = record.name;
+    count.textContent = number.format(articles) + " " + articleLabels[plural.select(articles)];
+    uploaded.dateTime = new Date(record.importedAt).toISOString();
+    uploaded.textContent = date.format(record.importedAt);
+    state.dataset.ready = "";
+    empty.hidden = true;
+    current.hidden = false;
+    action.textContent = "Заменить XLSX";
+  }
+
   chrome.storage.local.get(workbookKey).then((values) => showFile(values[workbookKey])).catch(() => {
-    status.textContent = "Не удалось прочитать локальные данные расширения.";
+    state.textContent = "Статус недоступен";
+    showStatus("Не удалось прочитать локальные данные расширения.", "error");
   }).finally(() => { fileInput.disabled = false; });
 
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
     if (!file) return;
     fileInput.disabled = true;
-    status.textContent = "Проверяем выгрузку…";
+    showStatus("Проверяем выгрузку…", "pending");
     try {
       if (!/\.xlsx$/iu.test(file.name)) throw new Error("Выберите файл .xlsx.");
       const products = await globalThis.WbUnitEconomicsImport(file);
       const record = { name: file.name, importedAt: Date.now(), products };
       await chrome.storage.local.set({ [workbookKey]: record });
       showFile(record);
-      status.textContent = "Данные обновлены.";
+      showStatus("Данные обновлены.", "success");
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : "Не удалось загрузить выгрузку.";
+      showStatus(error instanceof Error ? error.message : "Не удалось загрузить выгрузку.", "error");
     } finally {
       fileInput.value = "";
       fileInput.disabled = false;
