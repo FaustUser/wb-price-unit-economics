@@ -3,10 +3,11 @@
 
   if (globalThis.wbUnitEconomicsPricesReady) return false;
 
-  const { workbookKey, readNumber, checkoutPrice, priceForPromotion, calculate } = globalThis.WbUnitEconomics;
+  const { workbookKey, rowLayoutKey, normalizeRowLayout, readNumber, checkoutPrice, priceForPromotion, calculate } = globalThis.WbUnitEconomics;
   const ui = globalThis.WbUnitEconomicsView;
   const route = /^\/discount-and-prices\/main-table\/?$/u;
   const productRow = '[data-testid="goods-table-row-test-id"][data-row-key]';
+  const productCell = '[data-testid="goods-table-row-goods-test-id-table-product-cell"]';
   const discountPrice = '[data-testid="discounted-price-cell-test-id"]';
   const discountCell = '[data-testid="seller-discount-cell-test-id-table-price-cell"]';
   const triggerSelector = '[data-testid="action-tooltip-trigger-test-id"][aria-describedby]';
@@ -15,6 +16,7 @@
   const promotionLink = '[data-testid="action-tooltip-action-link-test-id"]';
   const editButton = '[data-testid="editing-test-id"]';
   const owned = "[data-wb-unit-economics]";
+  const columnCell = "[data-wbu-price-column]";
 
   const currentPrices = new Map();
   const messages = new Map();
@@ -22,6 +24,7 @@
   const promotionViews = new WeakMap();
 
   let workbook;
+  let rowLayout;
   let frame = 0;
   let choosing = false;
 
@@ -78,14 +81,60 @@
     return "";
   }
 
-  function showRow(row, article, state) {
-    const cell = state.liveCell?.closest("td");
-    if (!cell) return;
-    const host = cell.querySelector(".dp-table-v2__cell-content") ?? cell;
+  function insertColumnAfter(anchor, tag) {
+    if (anchor.nextElementSibling?.matches(columnCell)) return anchor.nextElementSibling;
+    anchor.parentElement.querySelector(":scope > " + columnCell)?.remove();
+    const cell = document.createElement(tag);
+    cell.setAttribute("data-wb-unit-economics", "");
+    cell.setAttribute("data-wbu-price-column", "");
+    if (tag === "th") {
+      cell.scope = "col";
+      cell.textContent = "Юнит-экономика";
+    }
+    anchor.after(cell);
+    return cell;
+  }
+
+  function columnForPrice(priceCell) {
+    const table = priceCell.closest("table");
+    const header = table?.tHead?.rows[table.tHead.rows.length - 1];
+    if (!header) return null;
+
+    const index = [...priceCell.parentElement.cells].filter((cell) => !cell.matches(columnCell)).indexOf(priceCell);
+    const nativeHeaders = [...header.cells].filter((cell) => !cell.matches(columnCell));
+    const headerCell = nativeHeaders[index];
+    // Keep spans in unrelated WB columns intact. Attach only to a one-to-one header.
+    if (!headerCell || nativeHeaders.slice(0, index + 1).some((cell) => cell.colSpan !== 1 || cell.rowSpan !== 1)) return null;
+
+    const cols = [...table.querySelectorAll(":scope > colgroup > col:not(" + columnCell + ")")];
+    let widthColumn;
+    let remaining = index;
+    for (const col of cols) {
+      if (remaining === 0 && col.span === 1) widthColumn = insertColumnAfter(col, "col");
+      remaining -= col.span;
+      if (remaining < 0) break;
+    }
+    return { header: insertColumnAfter(headerCell, "th"), widthColumn, index };
+  }
+
+  function showRow(row, article, state, column) {
+    const cells = [...(row.cells ?? [])].filter((cell) => !cell.matches(columnCell));
+    const priceCell = column && cells[column.index];
+    const layout = column && priceCell ? "column" : rowLayout === "panel" ? "panel" : "product";
+    const product = row.querySelector(productCell);
+    const productHost = product?.closest(".dp-table-v2__cell-content") ?? product?.closest("td") ?? cells[0];
+    const discountedCell = state.liveCell?.closest("td");
+    const panelHost = discountedCell?.querySelector(".dp-table-v2__cell-content") ?? discountedCell ?? productHost;
+    const host = layout === "column" ? insertColumnAfter(priceCell, "td") : layout === "panel" ? panelHost : productHost;
     let view = tableViews.get(row);
-    if (!view?.root.isConnected || view.root.parentNode !== host || view.article !== article) {
+    if (!host) {
       view?.root.remove();
-      view = ui.createRowView(host, article);
+      return;
+    }
+    if (!view?.root.isConnected || view.root.parentNode !== host || view.article !== article || view.layout !== layout) {
+      view?.root.remove();
+      view = ui.createRowView(host, article, layout);
+      if (host === productHost && product) view.root.setAttribute("data-wbu-product-cell", "");
       tableViews.set(row, view);
     }
 
@@ -135,12 +184,29 @@
     }
 
     const states = new Map();
+    const columns = new Map();
     for (const row of document.querySelectorAll(productRow)) {
       const article = articleOf(row);
       if (!article) continue;
       const state = rowState(row, article);
       states.set(row, { article, state });
-      showRow(row, article, state);
+      if (rowLayout === "column") {
+        const priceCell = state.liveCell?.closest("td");
+        const table = row.closest("table");
+        if (priceCell && table && !columns.has(table)) {
+          const column = columnForPrice(priceCell);
+          if (column) columns.set(table, column);
+        }
+      }
+    }
+    for (const cell of document.querySelectorAll(columnCell)) {
+      const column = columns.get(cell.closest("table"));
+      if (!column || (cell.tagName === "TH" && cell !== column.header) ||
+          (cell.tagName === "COL" && cell !== column.widthColumn) ||
+          (cell.tagName === "TD" && !states.has(cell.parentElement))) cell.remove();
+    }
+    for (const [row, { article, state }] of states) {
+      showRow(row, article, state, columns.get(row.closest("table")));
     }
     ui.closeDetachedCostPanel();
     for (const tooltip of document.querySelectorAll(tooltipSelector)) {
@@ -247,15 +313,17 @@
     if (message === "wb-unit-economics-ready") sendResponse(true);
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && Object.hasOwn(changes, workbookKey)) {
-      workbook = changes[workbookKey].newValue ?? null;
-      schedule();
-    }
+    if (area !== "local") return;
+    if (Object.hasOwn(changes, workbookKey)) workbook = changes[workbookKey].newValue ?? null;
+    if (Object.hasOwn(changes, rowLayoutKey)) rowLayout = normalizeRowLayout(changes[rowLayoutKey].newValue);
+    if (Object.hasOwn(changes, workbookKey) || Object.hasOwn(changes, rowLayoutKey)) schedule();
   });
-  chrome.storage.local.get(workbookKey).then((values) => {
+  chrome.storage.local.get([workbookKey, rowLayoutKey]).then((values) => {
     if (workbook === undefined) workbook = values[workbookKey] ?? null;
+    if (rowLayout === undefined) rowLayout = normalizeRowLayout(values[rowLayoutKey]);
   }).catch(() => {
     if (workbook === undefined) workbook = null;
+    if (rowLayout === undefined) rowLayout = normalizeRowLayout();
   }).finally(schedule);
   document.querySelectorAll(owned).forEach((node) => node.remove());
   globalThis.wbUnitEconomicsPricesReady = true;

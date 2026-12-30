@@ -2,7 +2,15 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 require("../economics.js");
 
-const { readNumber, checkoutPrice, priceForPromotion, calculate } = globalThis.WbUnitEconomics;
+const { normalizeRowLayout, readNumber, checkoutPrice, priceForPromotion, calculate } = globalThis.WbUnitEconomics;
+
+test("falls back to the product layout when an existing profile has no supported setting", () => {
+  assert.equal(normalizeRowLayout(undefined), "product");
+  assert.equal(normalizeRowLayout("obsolete"), "product");
+  for (const layout of ["product", "column", "panel"]) {
+    assert.equal(normalizeRowLayout(layout), layout);
+  }
+});
 
 test("reads the value from a single localized WB cell", () => {
   assert.equal(readNumber(" 1 993 ₽ "), 1993);

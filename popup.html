@@ -19,6 +19,16 @@
       </div>
     </header>
 
+    <section class="display-settings">
+      <label for="row-layout">Вид в таблице цен</label>
+      <select id="row-layout" aria-describedby="layout-status" disabled>
+        <option value="product">Под названием товара</option>
+        <option value="column">Колонка рядом с ценой</option>
+        <option value="panel">Боковая панель</option>
+      </select>
+      <p class="status" id="layout-status" role="status"></p>
+    </section>
+
     <section class="workbook" aria-labelledby="workbook-title">
       <div class="workbook-heading">
         <h2 id="workbook-title">Выгрузка</h2>

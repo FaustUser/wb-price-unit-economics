@@ -1,7 +1,9 @@
 (() => {
   "use strict";
 
-  const { workbookKey } = globalThis.WbUnitEconomics;
+  const { workbookKey, rowLayoutKey, normalizeRowLayout } = globalThis.WbUnitEconomics;
+  const layoutSelect = document.getElementById("row-layout");
+  const layoutStatus = document.getElementById("layout-status");
   const fileInput = document.getElementById("file");
   const filePicker = fileInput.closest(".file-picker");
   const status = document.getElementById("status");
@@ -16,6 +18,33 @@
   const number = new Intl.NumberFormat("ru-RU");
   const plural = new Intl.PluralRules("ru-RU");
   const articleLabels = { one: "артикул", few: "артикула", many: "артикулов" };
+  let savedLayout = normalizeRowLayout();
+
+  chrome.storage.local.get(rowLayoutKey).then((values) => {
+    savedLayout = normalizeRowLayout(values[rowLayoutKey]);
+  }).catch(() => {
+    layoutStatus.dataset.kind = "error";
+    layoutStatus.textContent = "Не удалось прочитать настройку отображения.";
+  }).finally(() => {
+    layoutSelect.value = savedLayout;
+    layoutSelect.disabled = false;
+  });
+
+  layoutSelect.addEventListener("change", async () => {
+    const layout = normalizeRowLayout(layoutSelect.value);
+    layoutSelect.disabled = true;
+    layoutStatus.textContent = "";
+    try {
+      await chrome.storage.local.set({ [rowLayoutKey]: layout });
+      savedLayout = layout;
+    } catch {
+      layoutSelect.value = savedLayout;
+      layoutStatus.dataset.kind = "error";
+      layoutStatus.textContent = "Не удалось сохранить вид. Попробуйте ещё раз.";
+    } finally {
+      layoutSelect.disabled = false;
+    }
+  });
 
   function showStatus(message, kind) {
     status.dataset.kind = kind;

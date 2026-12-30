@@ -66,12 +66,29 @@ h1 {
   font-size: 12px;
 }
 
-.workbook {
+.workbook, .display-settings {
   padding: 13px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
 }
+
+.display-settings { margin-block-end: 10px; }
+.display-settings label { display: block; font-size: 13px; font-weight: 650; }
+
+.display-settings select {
+  inline-size: 100%;
+  min-block-size: 38px;
+  margin-block-start: 7px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+}
+
+.display-settings select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .workbook-heading {
   display: flex;

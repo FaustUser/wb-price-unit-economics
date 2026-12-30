@@ -1,6 +1,10 @@
 (() => {
   "use strict";
 
+  function normalizeRowLayout(layout) {
+    return layout === "column" || layout === "panel" ? layout : "product";
+  }
+
   function readNumber(text) {
     const value = typeof text === "number" ? String(text) : text?.trim();
     if (!value || !/^-?\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?(?:\s*[₽%])?$/u.test(value)) return null;
@@ -50,6 +54,8 @@
 
   globalThis.WbUnitEconomics = Object.freeze({
     workbookKey: "wbUnitEconomicsWorkbook",
+    rowLayoutKey: "wbUnitEconomicsRowLayout",
+    normalizeRowLayout,
     readNumber,
     checkoutPrice,
     priceForPromotion,
