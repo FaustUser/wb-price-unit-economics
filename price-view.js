@@ -17,8 +17,9 @@
     ads: "Реклама",
     acquiring: "Эквайринг",
     storage: "Хранение",
-    total: "Всего"
+    total: "Всего расходов"
   };
+  let costPanel;
 
   function element(tag, className, value) {
     const node = document.createElement(tag);
@@ -35,10 +36,10 @@
     if (node.hidden !== hidden) node.hidden = hidden;
   }
 
-  function createMetrics() {
+  function createMetrics(titles = [["profitability", "Рентабельность"], ["profit", "Прибыль/шт."]]) {
     const list = element("dl", "wbu-metrics");
     const result = { list };
-    for (const [key, title] of [["profitability", "Рентабельность"], ["profit", "Прибыль/шт."]]) {
+    for (const [key, title] of titles) {
       const row = element("div", "wbu-metric");
       const values = element("dd", "wbu-metric-values");
       const comparison = element("span", "wbu-comparison");
@@ -80,16 +81,30 @@
       compact);
   }
 
-  function createRowView(host) {
-    const root = element("div", "wbu-price");
-    root.setAttribute("data-wb-unit-economics", "");
-    root.setAttribute("aria-label", "Юнит-экономика");
-    const note = element("p", "wbu-note");
-    note.setAttribute("role", "status");
-    const metrics = createMetrics();
-    metrics.list.setAttribute("aria-live", "polite");
-    const costs = element("details", "wbu-costs");
-    costs.append(element("summary", "", "Расходы"));
+  function createCostPanel() {
+    const dialog = element("dialog", "wbu-cost-panel");
+    dialog.setAttribute("data-wb-unit-economics", "");
+    dialog.setAttribute("aria-labelledby", "wbu-cost-title");
+    dialog.setAttribute("aria-describedby", "wbu-cost-article");
+    const content = element("div", "wbu-cost-content");
+    const header = element("header", "wbu-cost-header");
+    const heading = element("div");
+    const title = element("h2", "", "Расходы на единицу");
+    title.id = "wbu-cost-title";
+    const article = element("p", "wbu-cost-article");
+    article.id = "wbu-cost-article";
+    const close = element("button", "wbu-close", "×");
+    close.type = "button";
+    close.autofocus = true;
+    close.setAttribute("aria-label", "Закрыть расходы");
+    close.addEventListener("click", () => dialog.close());
+    heading.append(title, article);
+    header.append(heading, close);
+
+    const price = element("dl", "wbu-cost-price");
+    const priceLabel = element("dt");
+    const priceValue = element("dd");
+    price.append(priceLabel, priceValue);
     const list = element("dl", "wbu-cost-list");
     const amounts = {};
     for (const [key, value] of Object.entries(costLabels)) {
@@ -99,10 +114,49 @@
       line.append(element("dt", "", value), amount);
       list.append(line);
     }
-    costs.append(list);
+    content.append(header, price, list);
+    dialog.append(content);
+    dialog.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (event.target === dialog) dialog.close();
+    });
+    document.body.append(dialog);
+    return { dialog, article, priceLabel, priceValue, amounts, row: null };
+  }
+
+  function renderCostPanel(panel, view) {
+    setText(panel.article, "Артикул WB " + view.article);
+    setText(panel.priceLabel, view.forecast ? "Новая цена со скидкой" : "Цена со скидкой");
+    setText(panel.priceValue, money.format(view.displayed.price));
+    for (const [key, amount] of Object.entries(panel.amounts)) {
+      setText(amount, money.format(key === "total" ? view.displayed.total : view.displayed.costs[key]));
+    }
+  }
+
+  function createRowView(host, article) {
+    const root = element("div", "wbu-price");
+    root.setAttribute("data-wb-unit-economics", "");
+    root.setAttribute("role", "group");
+    root.setAttribute("aria-label", "Юнит-экономика");
+    const note = element("p", "wbu-note");
+    note.setAttribute("role", "status");
+    const metrics = createMetrics([["profit", "Прибыль/шт."], ["profitability", "Рентабельность"]]);
+    metrics.list.setAttribute("aria-live", "polite");
+    const costs = element("button", "wbu-cost-trigger", "Расходы");
+    costs.type = "button";
+    costs.setAttribute("aria-haspopup", "dialog");
+    const view = { root, note, metrics, costs, article };
+    costs.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (!view.displayed) return;
+      if (!costPanel?.dialog.isConnected) costPanel = createCostPanel();
+      costPanel.row = view;
+      renderCostPanel(costPanel, view);
+      if (!costPanel.dialog.open) costPanel.dialog.showModal();
+    });
     root.append(note, metrics.list, costs);
     host.append(root);
-    return { root, note, metrics, costs, amounts };
+    return view;
   }
 
   function updateRowView(view, baseline, forecast, message) {
@@ -111,10 +165,16 @@
     setText(view.note, message);
     setHidden(view.note, !message);
     setHidden(view.costs, !displayed);
-    if (!displayed) return;
-    for (const [key, value] of Object.entries({ ...displayed.costs, total: displayed.total })) {
-      setText(view.amounts[key], money.format(value));
+    view.displayed = displayed;
+    view.forecast = forecast;
+    if (costPanel?.dialog.open && costPanel.row === view) {
+      if (displayed) renderCostPanel(costPanel, view);
+      else costPanel.dialog.close();
     }
+  }
+
+  function closeDetachedCostPanel() {
+    if (costPanel?.dialog.open && !costPanel.row.root.isConnected) costPanel.dialog.close();
   }
 
   function createPromotionView(card, choose) {
@@ -150,6 +210,6 @@
   }
 
   globalThis.WbUnitEconomicsView = Object.freeze({
-    createRowView, updateRowView, createPromotionView, updatePromotionView
+    createRowView, updateRowView, closeDetachedCostPanel, createPromotionView, updatePromotionView
   });
 })();

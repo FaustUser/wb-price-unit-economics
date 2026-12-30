@@ -83,9 +83,9 @@
     if (!cell) return;
     const host = cell.querySelector(".dp-table-v2__cell-content") ?? cell;
     let view = tableViews.get(row);
-    if (!view?.root.isConnected || view.root.parentNode !== host) {
+    if (!view?.root.isConnected || view.root.parentNode !== host || view.article !== article) {
       view?.root.remove();
-      view = ui.createRowView(host);
+      view = ui.createRowView(host, article);
       tableViews.set(row, view);
     }
 
@@ -142,6 +142,7 @@
       states.set(row, { article, state });
       showRow(row, article, state);
     }
+    ui.closeDetachedCostPanel();
     for (const tooltip of document.querySelectorAll(tooltipSelector)) {
       const data = states.get(findRowForTooltip(tooltip));
       if (data) showPromotions(tooltip, data.article, data.state);

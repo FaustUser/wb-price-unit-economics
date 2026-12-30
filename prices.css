@@ -36,7 +36,8 @@
   display: none !important;
 }
 
-.wbu-price, .wbu-promotion {
+.wbu-promotion {
+  margin: 0 8px 8px;
   padding: 7px 8px;
   border: 1px solid var(--wbu-line);
   border-radius: 8px;
@@ -44,11 +45,29 @@
 }
 
 .wbu-price {
-  margin-block: 4px 6px;
-  min-inline-size: 116px;
+  margin-block: 8px 6px;
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--wbu-line);
+  min-inline-size: 0;
+  font-size: 13px;
 }
 
-.wbu-promotion { margin: 0 8px 8px; }
+.wbu-price, dialog.wbu-cost-panel {
+  --wbu-surface: #fff;
+  --wbu-text: #231d2e;
+  --wbu-secondary: #62566d;
+  --wbu-line: #e4ddea;
+  --wbu-accent: #7626bf;
+  --wbu-tint: #f5ecfd;
+  --wbu-up: #176345;
+  --wbu-up-bg: #e8f5ed;
+  --wbu-down: #a22345;
+  --wbu-down-bg: #fff0f3;
+}
+
+.wbu-price .wbu-metric { gap: 2px 8px; }
+.wbu-price .wbu-metric-value { font-size: 14px; white-space: nowrap; }
+.wbu-price .wbu-metric:nth-child(2) .wbu-metric-value { font-size: inherit; }
 
 .wbu-metrics, .wbu-cost-list {
   margin: 0;
@@ -96,27 +115,125 @@
 
 .wbu-note:not([hidden]) + .wbu-metrics { margin-block-start: 5px; }
 
-.wbu-costs {
-  margin-block-start: 6px;
-  padding-block-start: 5px;
-  border-block-start: 1px solid var(--wbu-line);
-}
-
-.wbu-costs summary {
-  cursor: pointer;
-  inline-size: fit-content;
+.wbu-cost-trigger, .wbu-close {
+  border: 0;
   color: var(--wbu-accent);
-  font-weight: 650;
+  background: var(--wbu-tint);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.wbu-costs summary:hover { text-decoration: underline; }
+.wbu-cost-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 32px;
+  margin-block-start: 8px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  text-align: start;
+}
 
-.wbu-cost-list { margin-block-start: 5px; }
+.wbu-cost-trigger::after {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  border-block-start: 1.5px solid currentColor;
+  border-inline-end: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-end: 2px;
+}
+
+.wbu-cost-trigger:hover, .wbu-close:hover { background: #eeddff; }
+
+dialog.wbu-cost-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  inline-size: min(440px, 100%);
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  border: 0;
+  background: var(--wbu-surface);
+  color: var(--wbu-text);
+  font-size: 14px;
+  color-scheme: light;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: -8px 0 32px #231d2e26;
+}
+
+.wbu-cost-panel::backdrop { background: #231d2e55; }
+
+.wbu-cost-content {
+  min-block-size: 100%;
+  box-sizing: border-box;
+  padding: clamp(16px, 5vw, 28px);
+}
+
+.wbu-cost-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 20px;
+}
+
+.wbu-cost-header h2 {
+  margin: 0;
+  font: 700 22px/1.2 system-ui, sans-serif;
+}
+
+.wbu-cost-article {
+  margin: 6px 0 0;
+  color: var(--wbu-secondary);
+}
+
+.wbu-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.wbu-cost-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--wbu-tint);
+}
+
+.wbu-cost-price dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.wbu-cost-list { gap: 0; }
 
 .wbu-cost-line {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 4px;
+  gap: 12px;
+  padding: 10px 0;
+  border-block-end: 1px solid var(--wbu-line);
 }
 
 .wbu-cost-line dt {
@@ -127,8 +244,9 @@
 .wbu-cost-line dd { white-space: nowrap; }
 
 .wbu-cost-line:last-child {
-  padding-block-start: 4px;
-  border-block-start: 1px solid var(--wbu-line);
+  padding-block-start: 14px;
+  border: 0;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -156,7 +274,7 @@
   cursor: default;
 }
 
-.wbu-choose:focus-visible, .wbu-costs summary:focus-visible {
+.wbu-choose:focus-visible, .wbu-cost-trigger:focus-visible, .wbu-close:focus-visible {
   outline: 2px solid var(--wbu-accent);
   outline-offset: 2px;
 }
