@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  if (globalThis.wbUnitEconomicsPricesReady) return false;
+
   const { workbookKey, readNumber, checkoutPrice, priceForPromotion, calculate } = globalThis.WbUnitEconomics;
   const ui = globalThis.WbUnitEconomicsView;
   const route = /^\/discount-and-prices\/main-table\/?$/u;
@@ -151,6 +153,10 @@
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
+      if (!chrome.runtime?.id) {
+        watch.disconnect();
+        return;
+      }
       refresh();
     });
   }
@@ -236,6 +242,9 @@
   document.addEventListener("input", forNativeInput, true);
   document.addEventListener("change", forNativeInput, true);
   window.addEventListener("popstate", schedule);
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message === "wb-unit-economics-ready") sendResponse(true);
+  });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && Object.hasOwn(changes, workbookKey)) {
       workbook = changes[workbookKey].newValue ?? null;
@@ -247,5 +256,7 @@
   }).catch(() => {
     if (workbook === undefined) workbook = null;
   }).finally(schedule);
-  schedule();
+  document.querySelectorAll(owned).forEach((node) => node.remove());
+  globalThis.wbUnitEconomicsPricesReady = true;
+  return true;
 })();
